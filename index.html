@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZTE MiFi Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>📡 ZTE MiFi Manager</h1>
+        <p class="subtitle">Connected via local JS bridge</p>
+      </div>
+      <div class="bridge-status" id="bridgeStatus">Checking bridge…</div>
+    </header>
+
+    <section class="card setup-card" id="setupCard">
+      <h2>Connection Setup</h2>
+      <div class="form-grid">
+        <label>
+          Local Bridge URL
+          <input id="bridgeUrl" type="text" value="http://127.0.0.1:8787" />
+        </label>
+        <label>
+          MiFi Admin Password
+          <input id="mifiPassword" type="password" placeholder="Enter MiFi password" />
+        </label>
+      </div>
+      <div class="row">
+        <button id="saveLoginBtn" class="btn primary">Save & Login</button>
+        <button id="testBridgeBtn" class="btn">Test Bridge</button>
+      </div>
+      <p class="hint" id="setupHint">
+        Run <code>node bridge.js</code> on a device connected to the MiFi Wi-Fi, then allow local network access if Chrome asks.
+      </p>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="status">Status</button>
+      <button class="tab-btn" data-tab="sms">SMS</button>
+      <button class="tab-btn" data-tab="actions">Actions</button>
+      <button class="tab-btn" data-tab="raw">Raw API</button>
+    </nav>
+
+    <main>
+      <!-- STATUS -->
+      <section id="tab-status" class="tab-content active">
+        <div class="row space-between">
+          <h2>Device Status</h2>
+          <button id="refreshStatusBtn" class="btn">🔄 Refresh</button>
+        </div>
+        <div class="metric-grid" id="metricGrid"></div>
+        <details class="card">
+          <summary>All returned fields</summary>
+          <pre id="rawStatusJson">No data yet.</pre>
+        </details>
+      </section>
+
+      <!-- SMS -->
+      <section id="tab-sms" class="tab-content">
+        <div class="row space-between">
+          <h2>SMS Messages</h2>
+          <button id="refreshSmsBtn" class="btn">🔄 Refresh SMS</button>
+        </div>
+        <div id="smsList" class="sms-list"></div>
+        <details class="card">
+          <summary>Raw SMS response</summary>
+          <pre id="rawSmsJson">No data yet.</pre>
+        </details>
+      </section>
+
+      <!-- ACTIONS -->
+      <section id="tab-actions" class="tab-content">
+        <h2>Network & Device Control</h2>
+        <div class="action-grid">
+          <div class="card">
+            <h3>Cellular Network</h3>
+            <div class="row">
+              <button class="btn primary" data-action="connect">Connect WAN</button>
+              <button class="btn" data-action="disconnect">Disconnect WAN</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Device</h3>
+            <div class="row">
+              <button class="btn danger" data-action="reboot">Reboot MiFi</button>
+            </div>
+            <p class="hint">Rebooting disconnects all devices for a short time.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Quick goform command</h3>
+          <div class="row">
+            <input id="quickGoformId" placeholder="e.g. LOGOUT or SET_SSID" />
+            <button id="quickGoformBtn" class="btn">Send POST</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RAW -->
+      <section id="tab-raw" class="tab-content">
+        <h2>Raw API Inspector</h2>
+        <div class="card">
+          <div class="row">
+            <input id="rawCmdInput" type="text" value="signalbar,network_type,wan_ipaddr,loginfo" />
+            <button id="rawGetBtn" class="btn primary">GET cmd</button>
+          </div>
+          <pre id="rawOutput">—</pre>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
