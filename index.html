@@ -1,121 +1,351 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZTE MiFi Manager</title>
+  <meta name="theme-color" content="#0b1120" />
+  <title>MF935 Command Center — ZTE MiFi Manager</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div>
-        <h1>📡 ZTE MiFi Manager</h1>
-        <p class="subtitle">Connected via local JS bridge</p>
-      </div>
-      <div class="bridge-status" id="bridgeStatus">Checking bridge…</div>
-    </header>
-
-    <section class="card setup-card" id="setupCard">
-      <h2>Connection Setup</h2>
-      <div class="form-grid">
-        <label>
-          Local Bridge URL
-          <input id="bridgeUrl" type="text" value="http://127.0.0.1:8787" />
-        </label>
-        <label>
-          MiFi Admin Password
-          <input id="mifiPassword" type="password" placeholder="Enter MiFi password" />
-        </label>
-      </div>
-      <div class="row">
-        <button id="saveLoginBtn" class="btn primary">Save & Login</button>
-        <button id="testBridgeBtn" class="btn">Test Bridge</button>
-      </div>
-      <p class="hint" id="setupHint">
-        Run <code>node bridge.js</code> on a device connected to the MiFi Wi-Fi, then allow local network access if Chrome asks.
-      </p>
-    </section>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="status">Status</button>
-      <button class="tab-btn" data-tab="sms">SMS</button>
-      <button class="tab-btn" data-tab="actions">Actions</button>
-      <button class="tab-btn" data-tab="raw">Raw API</button>
-    </nav>
-
-    <main>
-      <!-- STATUS -->
-      <section id="tab-status" class="tab-content active">
-        <div class="row space-between">
-          <h2>Device Status</h2>
-          <button id="refreshStatusBtn" class="btn">🔄 Refresh</button>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">📡</div>
+        <div>
+          <h1>MF935 Center</h1>
+          <span class="brand-sub">ZTE Goform Suite</span>
         </div>
-        <div class="metric-grid" id="metricGrid"></div>
-        <details class="card">
-          <summary>All returned fields</summary>
-          <pre id="rawStatusJson">No data yet.</pre>
-        </details>
-      </section>
+      </div>
 
-      <!-- SMS -->
-      <section id="tab-sms" class="tab-content">
-        <div class="row space-between">
-          <h2>SMS Messages</h2>
-          <button id="refreshSmsBtn" class="btn">🔄 Refresh SMS</button>
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-ico">📊</span> Dashboard
+        </button>
+        <button class="nav-item" data-view="sms">
+          <span class="nav-ico">💬</span> SMS Center
+          <span class="badge" id="navSmsBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="ussd">
+          <span class="nav-ico">📞</span> USSD Dialer
+        </button>
+        <button class="nav-item" data-view="wifi">
+          <span class="nav-ico">📶</span> Wi-Fi & Device
+        </button>
+        <button class="nav-item" data-view="raw">
+          <span class="nav-ico">⚡</span> Raw API Console
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="bridge-pill" id="bridgePill">
+          <span class="dot offline" id="bridgeDot"></span>
+          <span id="bridgeText">Bridge Offline</span>
         </div>
-        <div id="smsList" class="sms-list"></div>
-        <details class="card">
-          <summary>Raw SMS response</summary>
-          <pre id="rawSmsJson">No data yet.</pre>
-        </details>
-      </section>
+        <button class="btn subtle full" id="openSettingsBtn">⚙️ Connection Settings</button>
+      </div>
+    </aside>
 
-      <!-- ACTIONS -->
-      <section id="tab-actions" class="tab-content">
-        <h2>Network & Device Control</h2>
-        <div class="action-grid">
+    <!-- Main -->
+    <div class="main-area">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="menuToggle">☰</button>
+          <div class="status-chips">
+            <span class="chip" id="chipOperator">Operator: —</span>
+            <span class="chip" id="chipNetwork">Type: —</span>
+            <span class="chip" id="chipWan">WAN: —</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="mini-signal" title="Signal Strength">
+            <div class="bars">
+              <span class="bar b1"></span>
+              <span class="bar b2"></span>
+              <span class="bar b3"></span>
+              <span class="bar b4"></span>
+              <span class="bar b5"></span>
+            </div>
+            <span id="topRssi">— dBm</span>
+          </div>
+          <button class="icon-btn" id="themeToggle" title="Toggle Theme">🌓</button>
+          <button class="btn primary" id="globalRefreshBtn">🔄 Refresh</button>
+        </div>
+      </header>
+
+      <!-- Views -->
+      <main class="content">
+        <!-- DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+          <div class="kpi-grid">
+            <div class="card kpi">
+              <div class="kpi-head">
+                <span>Signal Strength</span>
+                <span class="tag" id="signalQualityTag">—</span>
+              </div>
+              <div class="gauge-wrap">
+                <svg viewBox="0 0 120 120" class="gauge">
+                  <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
+                  <circle class="gauge-fg" id="signalGauge" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <strong id="dashRssi">—</strong>
+                  <small>dBm</small>
+                </div>
+              </div>
+              <div class="kpi-meta">LTE RSRP: <b id="dashRsrp">—</b> · SNR: <b id="dashSnr">—</b></div>
+            </div>
+
+            <div class="card kpi">
+              <div class="kpi-head">
+                <span>Monthly Data</span>
+                <span class="tag" id="dataPercentTag">0%</span>
+              </div>
+              <div class="gauge-wrap">
+                <svg viewBox="0 0 120 120" class="gauge">
+                  <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
+                  <circle class="gauge-fg cyan" id="dataGauge" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <strong id="dashDataUsed">0 MB</strong>
+                  <small id="dashDataLimit">/ 10 GB</small>
+                </div>
+              </div>
+              <div class="kpi-meta">↓ <b id="dashRxTotal">0 MB</b> · ↑ <b id="dashTxTotal">0 MB</b></div>
+            </div>
+
+            <div class="card kpi">
+              <div class="kpi-head">
+                <span>Real-time Throughput</span>
+                <span class="tag live">LIVE</span>
+              </div>
+              <div class="speed-readout">
+                <div><small>Download</small><strong id="speedDown">0.0 KB/s</strong></div>
+                <div><small>Upload</small><strong id="speedUp">0.0 KB/s</strong></div>
+              </div>
+              <canvas id="trafficCanvas" height="70"></canvas>
+            </div>
+
+            <div class="card kpi">
+              <div class="kpi-head">
+                <span>Wi-Fi Clients</span>
+                <span class="tag">LAN</span>
+              </div>
+              <div class="clients-readout">
+                <strong id="dashClients">—</strong>
+                <small>of <span id="dashMaxClients">—</span> max</small>
+              </div>
+              <div class="kpi-meta">SSID: <b id="dashSsid">—</b></div>
+              <div class="kpi-meta">Domain: <b id="dashDomain">—</b></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h3>Device Information (MF935)</h3>
+                <span class="muted" id="lastUpdated">—</span>
+              </div>
+              <div class="info-table" id="deviceInfoGrid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Quick Controls</h3>
+              </div>
+              <div class="quick-actions">
+                <button class="btn primary" id="btnConnectWan">🔌 Connect WAN</button>
+                <button class="btn" id="btnDisconnectWan">⛔ Disconnect WAN</button>
+                <button class="btn danger" id="btnReboot">♻️ Reboot MiFi</button>
+              </div>
+              <div class="divider"></div>
+              <h4>Connection Mode</h4>
+              <div class="row">
+                <select id="connectionModeSelect" class="input">
+                  <option value="auto_dial">Auto Dial (Recommended)</option>
+                  <option value="manual_dial">Manual Dial</option>
+                </select>
+                <button class="btn" id="btnSetConnMode">Apply</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SMS -->
+        <section id="view-sms" class="view">
           <div class="card">
-            <h3>Cellular Network</h3>
-            <div class="row">
-              <button class="btn primary" data-action="connect">Connect WAN</button>
-              <button class="btn" data-action="disconnect">Disconnect WAN</button>
+            <div class="card-head">
+              <h3>SMS Inbox</h3>
+              <div class="row">
+                <span class="muted" id="smsCountMeta">—</span>
+                <button class="btn" id="btnRefreshSms">🔄 Refresh</button>
+              </div>
+            </div>
+            <div id="smsList" class="sms-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Send SMS (UTF-16BE Encoded)</h3>
+            </div>
+            <div class="form-grid">
+              <label>
+                Recipient Number
+                <input id="smsNumber" class="input" type="text" placeholder="e.g. 310 or +234..." />
+              </label>
+              <label>
+                Character Count: <span id="smsCharCount">0</span>
+              </label>
+            </div>
+            <label>
+              Message
+              <textarea id="smsText" class="input" rows="3" placeholder="Type SMS message..."></textarea>
+            </label>
+            <div class="row mt">
+              <button class="btn primary" id="btnSendSms">✉️ Send SMS</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- USSD -->
+        <section id="view-ussd" class="view">
+          <div class="card">
+            <div class="card-head">
+              <h3>USSD Terminal</h3>
+              <span class="muted">MTN Quick Codes Included</span>
+            </div>
+            <div class="row wrap">
+              <button class="chip-btn ussd-preset" data-code="*310#">*310# Balance</button>
+              <button class="chip-btn ussd-preset" data-code="*131#">*131# Data Menu</button>
+              <button class="chip-btn ussd-preset" data-code="*123#">*123# Services</button>
+              <button class="chip-btn ussd-preset" data-code="*556#">*556# My Number</button>
+            </div>
+            <div class="row mt">
+              <input id="ussdCodeInput" class="input" type="text" placeholder="Enter USSD code e.g. *310#" />
+              <button class="btn primary" id="btnSendUssd">Dial USSD</button>
             </div>
           </div>
 
           <div class="card">
-            <h3>Device</h3>
-            <div class="row">
-              <button class="btn danger" data-action="reboot">Reboot MiFi</button>
+            <div class="card-head">
+              <h3>USSD Output</h3>
+              <button class="btn subtle" id="btnRefreshUssd">🔄 Read Response</button>
             </div>
-            <p class="hint">Rebooting disconnects all devices for a short time.</p>
+            <pre id="ussdOutput" class="terminal">No USSD session yet.</pre>
           </div>
-        </div>
-        <div class="card">
-          <h3>Quick goform command</h3>
-          <div class="row">
-            <input id="quickGoformId" placeholder="e.g. LOGOUT or SET_SSID" />
-            <button id="quickGoformBtn" class="btn">Send POST</button>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- RAW -->
-      <section id="tab-raw" class="tab-content">
-        <h2>Raw API Inspector</h2>
-        <div class="card">
-          <div class="row">
-            <input id="rawCmdInput" type="text" value="signalbar,network_type,wan_ipaddr,loginfo" />
-            <button id="rawGetBtn" class="btn primary">GET cmd</button>
-          </div>
-          <pre id="rawOutput">—</pre>
-        </div>
-      </section>
-    </main>
+        <!-- WIFI & DEVICE -->
+        <section id="view-wifi" class="view">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h3>Wi-Fi Configuration</h3></div>
+              <label>
+                Network Name (SSID)
+                <input id="wifiSsidInput" class="input" type="text" placeholder="Current SSID" />
+              </label>
+              <label class="mt">
+                Max Access Number
+                <input id="wifiMaxClientsInput" class="input" type="number" min="1" max="10" value="1" />
+              </label>
+              <div class="row mt">
+                <button class="btn primary" id="btnSaveSsid">Save SSID</button>
+              </div>
 
-    <div id="toast" class="toast"></div>
+              <div class="divider"></div>
+
+              <label>
+                Wi-Fi Performance Mode
+                <select id="wifiPerfSelect" class="input">
+                  <option value="0">Short Wi-Fi Range — Best battery life</option>
+                  <option value="1">Long Wi-Fi Range — Faster</option>
+                </select>
+              </label>
+              <div class="row mt">
+                <button class="btn" id="btnSaveWifiPerf">Apply Performance</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>Data Limit Settings</h3></div>
+              <label>
+                Monthly Limit (GB)
+                <input id="dataLimitGbInput" class="input" type="number" step="0.5" value="10" />
+              </label>
+              <p class="hint">
+                Stored locally in your browser to compute the usage gauge against
+                <code>monthly_rx_bytes</code> + <code>monthly_tx_bytes</code>.
+              </p>
+              <div class="row mt">
+                <button class="btn primary" id="btnSaveDataLimit">Save Limit</button>
+                <button class="btn subtle" id="btnResetLocalLimit">Reset to 10 GB</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RAW API -->
+        <section id="view-raw" class="view">
+          <div class="card">
+            <div class="card-head"><h3>GET goform_get_cmd_process</h3></div>
+            <div class="row">
+              <input id="rawCmdInput" class="input" value="rssi,network_type,wan_ipaddr,ssid,imei,lan_domain" />
+              <button class="btn primary" id="btnRawGet">Send GET</button>
+            </div>
+            <pre id="rawGetOutput" class="terminal">—</pre>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>POST goform_set_cmd_process</h3></div>
+            <div class="form-grid">
+              <label>
+                goformId
+                <input id="rawGoformId" class="input" placeholder="e.g. CONNECT_NETWORK" />
+              </label>
+              <label>
+                Extra Params (key=value&key2=value2)
+                <input id="rawExtraParams" class="input" placeholder="isTest=false" />
+              </label>
+            </div>
+            <div class="row mt">
+              <button class="btn primary" id="btnRawPost">Send POST</button>
+            </div>
+            <pre id="rawPostOutput" class="terminal">—</pre>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal card">
+      <div class="card-head">
+        <h3>Local Bridge Connection</h3>
+        <button class="icon-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <p class="hint">
+        Run <code>node bridge.js</code> on your PC connected to the MiFi Wi-Fi, then enter the bridge URL and your MiFi admin password.
+      </p>
+      <label class="mt">
+        Bridge URL
+        <input id="bridgeUrlInput" class="input" type="text" value="http://127.0.0.1:8787" />
+      </label>
+      <label class="mt">
+        MiFi Admin Password
+        <input id="mifiPasswordInput" class="input" type="password" placeholder="Admin password" />
+      </label>
+      <div class="row mt">
+        <button class="btn primary" id="btnConnectBridge">Save & Login</button>
+        <button class="btn" id="btnTestBridge">Test Bridge</button>
+      </div>
+      <pre id="settingsStatus" class="terminal small">Ready.</pre>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
   <script src="app.js"></script>
 </body>
 </html>
